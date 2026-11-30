@@ -3,7 +3,9 @@
 
 ## Slides
 
-PDF: [`assets/slides/projeto3_slides.pdf`](assets/slides/projeto3_slides.pdf).
+Apresentação em PDF: [`assets/slides/projeto3_slides.pdf`](assets/slides/projeto3_slides.pdf).
+
+Versão no Canva: <https://canva.link/rsxl1300j7x221g>
 
 ## Demonstração Executável
 
