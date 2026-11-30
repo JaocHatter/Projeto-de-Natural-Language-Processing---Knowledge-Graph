@@ -7,6 +7,13 @@
 
 ## Demonstração Executável
 
+* **Caderno no Colab (roda sem instalar nada):**
+  [![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JaocHatter/Projeto-de-Natural-Language-Processing---Knowledge-Graph/blob/main/project3/pipelines/notebooks/projeto3.ipynb)
+  — `Ambiente de execução → Executar tudo`. A primeira célula clona o repositório; o caderno percorre o MACCROBAT,
+  o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
+* **Aplicação Paciente Virtual:** roda localmente com o comando `make app-p3` abaixo
+  (`src/clinical_kg/app/projeto3.py`).
+
 ```bash
 cd project3
 pip install -r requirements.txt            # + scikit-learn, matplotlib, pyarrow, sentence-transformers
@@ -513,20 +520,26 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 
 ## Como Modelos de Linguagem foram Usados
 
-Executado: anotação zero-shot (P3-A) e few-shot com exemplos recuperados por embeddings (P3-B), voto do LLM como
-atributo (P3-C), LLM como árbitro da cascata (P3-E) e LLM como rotulador da supervisão fraca (P3-F), com o
-qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
-planejado, como abaixo.
+**Executado** (modelo `qwen2.5:7b`, local via Ollama, temperatura 0; resultados em *Resultados*):
 
-Planejado:
+* **Anotação de relações (E3):** zero-shot (P3-A) e few-shot com exemplos do gold recuperados por embeddings (P3-B).
+* **Combinação com o classificador do P2 (E4):** voto do LLM como atributo (P3-C), LLM como árbitro só onde P1 e P2
+  discordam (P3-E) e LLM como rotulador da supervisão fraca (P3-F).
+* **Embeddings de sentença (PubMedBERT):** atributos do classificador (P3-D) e recuperação dos exemplos do P3-B.
+* **No desenvolvimento:** apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
 
-* **Quebra de sentenças** em proposições atômicas, verificadas por regras (E1).
-* **Proposta de menções de entidades**, sempre ancoradas no UMLS (E2).
-* **Anotação de relações**: zero-shot, few-shot, árbitro da cascata e rotulador da supervisão fraca (E3 e E4).
-* **Embeddings**: SapBERT para ligar menções ao UMLS; embeddings de sentenças para escolher exemplos few-shot e como
-  atributos do classificador (P3-D).
-* **Paciente virtual**: narração do caso e diálogo com o estudante, restritos à ficha tirada do grafo (E6).
-* **No desenvolvimento**: apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
+**Implementado, mas não executado:**
+
+* **Narrador LLM do paciente virtual (E6):** narração do caso e diálogo restritos à ficha
+  (`python -m clinical_kg.paciente.ida_volta --llm`). Precisa do gazetteer UMLS completo, fora do repositório;
+  a aplicação usa o narrador por frases-modelo.
+
+**Não feito (trabalho futuro):**
+
+* **Quebra de sentenças em proposições atômicas, verificadas por regras (E1)**, na linha da atividade
+  *Breaking Sentences* da disciplina.
+* **Proposta de menções de entidades pelo LLM, ancoradas no UMLS com SapBERT (E2)**, que atacaria o gargalo do
+  reconhecimento de entidades (F1 0,49 no MACCROBAT).
 
 ## Referências Bibliográficas
 
