@@ -528,11 +528,13 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 * **Embeddings de sentença (PubMedBERT):** atributos do classificador (P3-D) e recuperação dos exemplos do P3-B.
 * **No desenvolvimento:** apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
 
-**Implementado, mas não executado:**
+**Implementado, avaliação não executada:**
 
-* **Narrador LLM do paciente virtual (E6):** narração do caso e diálogo restritos à ficha
-  (`python -m clinical_kg.paciente.ida_volta --llm`). Precisa do gazetteer UMLS completo, fora do repositório;
-  a aplicação usa o narrador por frases-modelo.
+* **Narrador LLM do paciente virtual (E6):** com `CLINICAL_KG_LLM_URL` configurada (por exemplo, o Ollama local), a
+  aplicação mostra a opção *Narrar com o LLM*, e o LLM escreve a apresentação do caso só a partir da ficha. O diálogo
+  com o estudante usa respostas por regras, sempre tiradas da ficha. A medida de fidelidade do narrador LLM na ida e
+  volta (`python -m clinical_kg.paciente.ida_volta --llm`) não foi executada: ela reextrai o texto gerado e precisa
+  do gazetteer UMLS completo, fora do repositório.
 
 **Não feito (trabalho futuro):**
 
