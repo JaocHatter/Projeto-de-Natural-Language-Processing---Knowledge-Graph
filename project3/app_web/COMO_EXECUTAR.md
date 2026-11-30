@@ -6,7 +6,7 @@ Há dois jeitos de usar a aplicação do Projeto 3:
 |---|---|---|
 | Instalar algo | Nada | Git, Python e (opcional) Ollama |
 | Ficha, anamnese, exames, diagnóstico, feedback e subgrafo | Sim | Sim |
-| Conversa em linguagem natural pelo LLM | Só se houver um LLM por API configurado (outro modelo) | Sim, com o **qwen2.5:7b avaliado nos slides** |
+| Respostas do paciente | **Por regras** (frases montadas a partir da ficha): na nuvem não há GPU nem LLM | **Conversa natural pelo LLM qwen2.5:7b**, o mesmo avaliado nos slides, conferida pela ficha |
 | Tempo até abrir | Alguns segundos (mais se estiver hibernando) | ~10 min na primeira vez (download do modelo) |
 
 ## 1. Online (sem instalar nada)
@@ -15,8 +15,9 @@ Abra o link: **<https://paciente-virtual-p3.streamlit.app/>**
 
 * Se aparecer uma tela dizendo que a aplicação está dormindo, clique no botão para acordá-la. Ela hiberna depois de
   12 horas sem visitas.
-* Na nuvem não há GPU. Sem um LLM por API configurado, o paciente responde pelas regras (frases montadas a partir
-  da ficha). Todo o resto funciona igual à versão local.
+* **Na nuvem não há GPU nem LLM:** o paciente responde pelas regras (frases montadas a partir da ficha), e a opção
+  "Conversa natural com o LLM" não aparece. Todo o resto funciona igual à versão local. Para ver a conversa
+  natural, rode localmente (seção 2).
 
 ## 2. Local (com o mesmo LLM avaliado)
 

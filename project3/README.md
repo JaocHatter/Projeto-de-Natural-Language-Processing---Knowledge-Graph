@@ -13,11 +13,16 @@
   o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
 * **Aplicação Paciente Virtual** (`src/clinical_kg/app/projeto3.py`), de dois jeitos. Passo a passo completo,
   com pré-requisitos e solução de problemas, em [`app_web/COMO_EXECUTAR.md`](app_web/COMO_EXECUTAR.md).
-  * **Online, sem instalar nada:** **<https://paciente-virtual-p3.streamlit.app/>** (Streamlit Community Cloud). Sem GPU na
-    nuvem, o paciente responde pelas regras (ou por um LLM via API, se configurado).
-  * **Local, com o qwen2.5:7b avaliado nos slides (Ollama):** na raiz do repositório,
-    `powershell -ExecutionPolicy Bypass -File project3/app_web/abrir_app.ps1` (Windows) ou
-    `bash project3/app_web/abrir_app.sh` (Linux/macOS).
+
+  | | **Online** (<https://paciente-virtual-p3.streamlit.app/>) | **Local** (no seu computador) |
+  |---|---|---|
+  | Instalação | Nenhuma: só abrir o link | Git, Python 3.11+ e Ollama com `qwen2.5:7b` |
+  | Ficha, anamnese, exames, diagnóstico, feedback e subgrafo | Sim | Sim |
+  | Respostas do paciente | **Por regras**, frases montadas a partir da ficha (na nuvem não há GPU nem LLM) | **Conversa natural pelo LLM qwen2.5:7b**, o mesmo avaliado nos slides, conferida pela ficha |
+  | Velocidade | Igual para o que não usa LLM; pode hibernar após 12 h sem uso (um botão a acorda) | Depende do computador: segundos com GPU, até ~1 min por resposta só com CPU |
+
+  Para rodar localmente, na raiz do repositório: `powershell -ExecutionPolicy Bypass -File
+  project3/app_web/abrir_app.ps1` (Windows) ou `bash project3/app_web/abrir_app.sh` (Linux/macOS).
 
 ```bash
 cd project3
