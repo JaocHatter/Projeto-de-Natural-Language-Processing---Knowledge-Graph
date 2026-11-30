@@ -20,6 +20,7 @@ import pandas as pd
 import streamlit as st
 
 from clinical_kg.graph.ui import render_graph
+from clinical_kg.paciente.conversa import AtendimentoLLM, vocabulario
 from clinical_kg.paciente.corpus import carregar, corpora_disponiveis
 from clinical_kg.paciente.dialogo import Atendimento, menu_de_exames
 from clinical_kg.paciente.feedback import PALETA_FEEDBACK, avaliar, diferencial, subgrafo
@@ -38,6 +39,15 @@ def base(corpora: tuple, minimo: int):
     return corpus, montar_perfis(corpus, minimo)
 
 
+@st.cache_resource(show_spinner=False)
+def vocab_do_grafo(corpora: tuple, minimo: int):
+    return vocabulario(base(corpora, minimo)[1])
+
+
+def conversa_llm_ativa() -> bool:
+    return bool(os.environ.get("CLINICAL_KG_LLM_URL")) and st.session_state.get("conversa_llm", True)
+
+
 def narrador():
     if os.environ.get("CLINICAL_KG_LLM_URL") and st.session_state.get("usar_llm"):
         from clinical_kg.llm.provedor import provedor_padrao
@@ -47,7 +57,12 @@ def narrador():
 
 def novo_paciente(perfis, nomes, dx_cui, dificuldade, semente):
     ficha = montar_ficha(perfis[dx_cui], perfis, dificuldade, semente, nomes)
-    st.session_state.update(ficha=ficha, atendimento=Atendimento(ficha), resultado=None,
+    if conversa_llm_ativa():
+        from clinical_kg.llm.provedor import provedor_padrao
+        at = AtendimentoLLM(ficha, provedor_padrao(), st.session_state["vocab"])
+    else:
+        at = Atendimento(ficha)
+    st.session_state.update(ficha=ficha, atendimento=at, resultado=None,
                             apresentacao=narrador().apresentacao(ficha))
 
 
@@ -62,7 +77,9 @@ def barra_lateral(corpus, perfis):
     dificuldade = st.sidebar.radio("Dificuldade", list(DIFICULDADES), format_func=ROTULO_DIFICULDADE.get,
                                    index=1, horizontal=True)
     if os.environ.get("CLINICAL_KG_LLM_URL"):
-        st.sidebar.checkbox("Narrar com o LLM (restrito à ficha)", key="usar_llm")
+        st.sidebar.checkbox("Conversa natural com o LLM (conferida pela ficha)", value=True, key="conversa_llm")
+        st.sidebar.checkbox("Narrar a apresentação com o LLM", key="usar_llm")
+        st.sidebar.caption("Vale a partir do próximo paciente gerado.")
     if st.sidebar.button("Gerar paciente", type="primary", width="stretch") or "ficha" not in st.session_state:
         semente = random.randrange(10**6)
         dx = escolhido or random.Random(semente).choice(sorted(perfis))
@@ -93,7 +110,9 @@ def aba_atendimento(perfis):
                             placeholder="sintoma ou sinal")
         if st.button("Perguntar", disabled=alvo is None, width="stretch"):
             at.perguntar(f"Do you have {alvo}?")
-        livre = st.text_input("…ou pergunta livre (em inglês)", placeholder="Do you have any fever?")
+        rotulo = ("Converse com o paciente (em inglês)" if isinstance(at, AtendimentoLLM)
+                  else "…ou pergunta livre (em inglês)")
+        livre = st.text_input(rotulo, placeholder="How long have you been feeling like this?")
         if st.button("Enviar pergunta", disabled=not livre, width="stretch"):
             at.perguntar(livre)
 
@@ -117,6 +136,10 @@ def aba_atendimento(perfis):
             with st.chat_message("user" if quem == "estudante" else "assistant",
                                  avatar="🧑‍⚕️" if quem == "estudante" else "🧑"):
                 st.write(texto)
+        if isinstance(at, AtendimentoLLM) and at.registro_llm:
+            aceitas = sum(r["aceita"] for r in at.registro_llm)
+            st.caption(f"🛡️ {aceitas} de {len(at.registro_llm)} falas do LLM aprovadas pela conferência com a ficha; "
+                       "as reprovadas foram respondidas pela regra.")
         if at.revelados:
             st.caption("Levantado até agora: " + ", ".join(
                 (i.nome if i.presente else f"sem {i.nome}") for i in at.revelados.values()))
@@ -218,6 +241,7 @@ def main():
         st.warning("Escolha ao menos um corpus.")
         return
     corpus, perfis = base(tuple(sorted(corpora)), minimo)
+    st.session_state["vocab"] = vocab_do_grafo(tuple(sorted(corpora)), minimo)
     if not perfis:
         st.warning("Nenhum diagnóstico com casos suficientes; diminua o mínimo.")
         return
