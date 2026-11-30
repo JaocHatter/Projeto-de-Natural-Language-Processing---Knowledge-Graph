@@ -1,0 +1,6 @@
+grupo,n,llm_formato_ok,llm_fiel_sem_regra,llm_responde_certo,aceitas_pela_regra,sistema_responde_certo
+todas,170,1.0,0.782,0.747,0.806,0.888
+queixa,30,1.0,0.833,0.467,0.867,0.533
+sintoma que tem,55,1.0,0.509,0.618,0.527,1.0
+sintoma que nega,25,1.0,0.96,1.0,1.0,1.0
+sintoma ausente da ficha,60,1.0,0.933,0.9,0.95,0.917

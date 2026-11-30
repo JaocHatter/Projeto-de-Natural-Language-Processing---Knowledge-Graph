@@ -23,4 +23,4 @@ segundo semestre de 2026. Seu objetivo é extrair entidades e relações clínic
 |---|---|---|
 | Projeto 1 | [`project1`](project1/) | Extração baseada em regras: entidades via vocabulário UMLS, relações por CRF com pesos definidos à mão e grafo de conhecimento. |
 | Projeto 2 | [`project2`](project2/) | Extensão com técnicas estatísticas e de aprendizado de máquina clássico (n-gramas, PMI, regressão logística), comparada com as regras do Projeto 1. |
-| Projeto 3 | [`project3`](project3/) | Entrega final. |
+| Projeto 3 | [`project3`](project3/) | Entrega final: modelos de linguagem combinados com as regras e o classificador (extração de relações, entidades e quebra de sentenças), o MACCROBAT como segunda fonte e o Paciente Virtual, uma aplicação de ensino construída sobre o grafo. |
