@@ -3,12 +3,12 @@
 
 ## Slides
 
-*(a preencher)* PDF em `assets/slides/`.
+PDF: [`assets/slides/projeto3_slides.pdf`](assets/slides/projeto3_slides.pdf).
 
 ## Demonstração Executável
 
 * **Caderno no Colab (roda sem instalar nada):**
-  [![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JaocHatter/Projeto-de-Natural-Language-Processing---Knowledge-Graph/blob/main/project3/pipelines/notebooks/projeto3.ipynb)
+  [![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JaocHatter/projeto-de-natural-language-processing---knowledge-graph/blob/main/project3/pipelines/notebooks/projeto3.ipynb)
   — `Ambiente de execução → Executar tudo`. A primeira célula clona o repositório; o caderno percorre o MACCROBAT,
   o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
 * **Aplicação Paciente Virtual** (`src/clinical_kg/app/projeto3.py`), de dois jeitos. Passo a passo completo,
@@ -35,15 +35,16 @@ Sem `make` (Windows), cada alvo é um comando `python -m ...` com `PYTHONPATH=sr
 marcados *(UMLS)* no `Makefile` (`p3-etapas`, `p3-corpus`, `p3-ida-volta`) precisam do gazetteer completo, apontado
 por `CLINICAL_KG_GAZETTEER`; seus resultados já estão em `data/processed/`.
 
-* **Aplicação Paciente Virtual** (Streamlit + Cytoscape.js, sucessora do visualizador do P2):
-  `src/clinical_kg/app/projeto3.py`. Não precisa do gazetteer nem de LLM.
 * **Variantes com LLM:** `make p3-llm-avaliar` lê só o cache de respostas (`data/interim/cache/llm_cache.jsonl`),
   então os números se refazem **sem chave de API**; `python -m clinical_kg.llm.pipeline anotar` preenche o cache
   com qualquer endpoint compatível com a API da OpenAI (inclusive o Ollama local).
-* **Caderno executado** `pipelines/notebooks/projeto3.ipynb`: percorre o projeto inteiro com o código ao vivo
-  (MACCROBAT, P3-G refeito com bootstrap, LLM com provedor falso, paciente virtual, ida e volta), sem chave de API.
+* **Caderno executado** `pipelines/notebooks/projeto3.ipynb`: percorre o projeto com o código ao vivo (MACCROBAT,
+  P3-G refeito com bootstrap, LLM com provedor falso, paciente virtual, ida e volta), sem chave de API. O E1, o E2 e a
+  conversa natural se refazem do cache com `python -m clinical_kg.hibrido.proposicoes avaliar`,
+  `python -m clinical_kg.hibrido.entidades_llm avaliar` e `python -m clinical_kg.paciente.conversa avaliar`
+  (com `CLINICAL_KG_LLM_MODELO=qwen2.5:7b`; o E2 baixa o SapBERT do Hugging Face).
   As células que pedem o gazetteer UMLS caem nos resultados gravados quando ele não está disponível.
-* Testes: `PYTHONPATH=src python -m pytest tests` (150 testes; os do P3 em `tests/test_p3.py`, sem rede nem UMLS).
+* Testes: `PYTHONPATH=src python -m pytest tests` (160 testes; os do P3 em `tests/test_p3*.py`, sem rede nem UMLS).
 
 ## Metodologia
 
@@ -121,7 +122,7 @@ mapeamento abaixo foi contado sobre os arquivos do MACCROBAT2020:
 O MACCROBAT dá o que o P1 e o P2 nunca tiveram: um gold **humano e externo** para a etapa de entidades e para a
 negação, e 149 relações causais, 37 vezes os 4 exemplos de `CAUSED_BY` do gold. Os documentos são nomeados por
 PMID, e **14 dos 200 também estão no MultiCaRe** (cruzamento com o `pmid` dos 76.137 artigos da versão 3.0.1): se o
-texto se alinhar, esses 14 viram um gold humano sobre o próprio texto do MultiCaRe (alinhamento a verificar).
+texto se alinhar, esses 14 viram um gold humano sobre o próprio texto do MultiCaRe (alinhamento não verificado neste projeto).
 
 **E1 · Quebra de sentenças com LLM** (atividade *Breaking Sentences* da disciplina). Frases clínicas empacotam
 vários fatos ("...erythrocyte sedimentation rate of 120 mm/h, C-reactive protein of 91 mg/dl, a white blood cell
@@ -132,20 +133,19 @@ vínculos exame → valor e medicamento → dose do MACCROBAT, ligando com a reg
 proposições.
 
 **E2 · Entidades: gazetteer + LLM, ancorados no UMLS.** O gazetteer do P1 continua; o LLM propõe as menções que ele
-não encontra (variações, abreviações, paráfrases). Cada proposta é ligada ao UMLS em dois passos: candidatos por
-TF-IDF de 3-gramas de caracteres sobre os nomes do gazetteer (como no scispaCy) e reordenação por similaridade de
-embeddings SapBERT, treinados justamente para aproximar sinônimos do UMLS. A menção só entra se a similaridade passar
-de um limiar e se o tipo semântico (TUI) for compatível com a categoria proposta: **o LLM nunca cria um conceito fora
-da ontologia**. Medida: precisão e cobertura contra as entidades do MACCROBAT (trecho exato e com sobreposição).
+não encontra (variações, abreviações, paráfrases). Cada proposta passa pela regra literal (tem de ser um trecho da
+sentença) e é ancorada no UMLS por similaridade de embeddings SapBERT, treinados justamente para aproximar sinônimos
+do UMLS, contra os nomes dos conceitos do projeto; abaixo de um limiar a menção é descartada, acima ganha o CUI do
+vizinho mais próximo, então **o LLM nunca cria um conceito fora da ontologia**. Linha de base da âncora: cosseno de
+trigramas de caracteres (como no scispaCy). A checagem do tipo semântico (TUI) contra a categoria proposta ficou
+como trabalho futuro. Medida: precisão e cobertura contra as entidades do MACCROBAT (trecho exato e com sobreposição).
 
 **E3 · LLM como anotador de relações.** Para cada par candidato, o LLM recebe a sentença com as duas entidades
-marcadas, a definição dos 8 tipos e exemplos few-shot escolhidos por similaridade de embeddings (os mais parecidos
-com o par, não uma lista fixa), vindos do gold dos casos de treino e, para `CAUSED_BY` e `LOCATED_IN`, do MACCROBAT.
-Contrato de saída (proposto):
+marcadas, a definição dos 8 tipos e, no few-shot, exemplos escolhidos por similaridade de embeddings (os mais
+parecidos com o par, não uma lista fixa), vindos do gold dos casos de treino (`llm/anotador.py`). Contrato de saída:
 
 ~~~json
-{"par": 17, "relacao": "CAUSED_BY", "assercao": "affirmed",
- "evidencia": "pneumonia secondary to aspiration", "confianca": 0.8}
+{"relacao": "CAUSED_BY", "evidencia": "pneumonia secondary to aspiration"}
 ~~~
 
 Regras disciplinam a resposta: o tipo tem de ser compatível com as categorias das duas entidades (por exemplo,
@@ -156,8 +156,8 @@ def resposta_valida(r, sentenca, tipos_do_par):
     return r["relacao"] in tipos_do_par and r["evidencia"] in sentenca  # senão, a resposta é descartada
 ~~~
 
-A confiança não é a que o modelo declara: é a **autoconsistência**, a fração de *k* amostras que concordam no tipo.
-Toda resposta fica em cache (chave = hash do prompt), o que torna o experimento reprodutível e permite relatar o
+A confiança não é a que o modelo declara: o anotador implementa a **autoconsistência**, a fração de *k* amostras
+que concordam no tipo; nas execuções, por custo, usamos *k* = 1 (ver *Custo em chamadas*). Toda resposta fica em cache (chave = hash do prompt), o que torna o experimento reprodutível e permite relatar o
 custo exato em chamadas.
 
 **E4 · Combinação: onde o "híbrido" acontece.** Todas as variantes são medidas no mesmo gold e com o mesmo
@@ -166,7 +166,7 @@ protocolo:
 | Variante | Ideia | De onde vêm os julgamentos de treino |
 |---|---|---|
 | P3-A · LLM zero-shot | o LLM decide sozinho | — |
-| P3-B · LLM few-shot | exemplos recuperados por similaridade | gold (casos de treino) e MACCROBAT |
+| P3-B · LLM few-shot | exemplos recuperados por similaridade | gold (casos de treino) |
 | P3-C · P2 + LLM (empilhamento) | voto e confiança do LLM viram atributos da regressão do P2 | gold |
 | P3-D · P2 + embeddings | vetor do texto entre as entidades como atributo | gold |
 | P3-E · Cascata | o LLM só arbitra os pares em que P1 e P2 discordam | gold |
@@ -215,7 +215,7 @@ P1 e P2 são recalculados na mesma execução das variantes do P3, então as dif
 coincidem com os do README do P2 (resultados regenerados no PR #8). A linha da supervisão fraca vem do P2
 (`fraco_completo`) e não foi recalculada aqui.
 
-As variantes com LLM usam o **qwen2.5:7b** (Ollama, local), zero-shot, temperatura 0 e uma amostra por par (k = 1);
+As variantes com LLM usam o **qwen2.5:7b** (Ollama, local), temperatura 0 e uma amostra por par (k = 1);
 as respostas estão em `data/interim/cache/llm_cache.jsonl` e os vetores do PubMedBERT que escolhem os exemplos do
 few-shot em `data/interim/cache/embeddings/`, então `make p3-llm-avaliar` refaz a tabela sem o modelo. No P3-B, cada
 par recebe exemplos do gold escolhidos por similaridade, só de casos de treino (o caso avaliado fica de fora).
@@ -227,8 +227,8 @@ e `make p3-etapas`). Nas relações, as entidades são as do gold, para isolar a
 
 | Tarefa | Anotações | P1 | P2 | P3 (sem LLM) | LLM |
 |---|---|---|---|---|---|
-| Entidades nas 6 categorias (F1, sobreposição + tipo) | 14.383 | 0,491 | = P1 | = P1 | *(E2)* |
-| Entidades (F1, trecho exato + tipo) | 14.383 | 0,337 | = P1 | = P1 | *(E2)* |
+| Entidades nas 6 categorias (F1, sobreposição + tipo) | 14.383 | 0,491 | = P1 | = P1 | ver E2 (30 documentos) |
+| Entidades (F1, trecho exato + tipo) | 14.383 | 0,337 | = P1 | = P1 | ver E2 (30 documentos) |
 | Negação (F1) | 1.004 | 0,577 | = P1 | **0,628** (+0,051 [+0,031, +0,072]) | |
 | Hipótese/incerteza (F1) | 217 | 0,215 | = P1 | 0,229 | |
 | `LOCATED_IN` (F1) | 2.800 | 0,519 | **0,765** | treina nele | |
@@ -260,7 +260,7 @@ vence a classe mais confiante, então mexer em dois modelos binários desloca pa
 
 ## Trabalhos Estudados
 
-Base bibliográfica do plano, a aprofundar:
+Base bibliográfica do projeto:
 
 * **Caufield et al. (2019)** propõem o sistema de tipos ACROBAT e anotam com ele o MACCROBAT, nossa segunda fonte:
   relatos do PubMed Central com entidades, eventos, relações e ordem temporal.
@@ -268,15 +268,15 @@ Base bibliográfica do plano, a aprofundar:
   inclusive em tarefas de saída estruturada como extração de relações. É a base do LLM anotador (E3).
 * **Liu et al. (2022)** mostram que exemplos few-shot escolhidos por similaridade com a entrada superam exemplos
   aleatórios; é como escolhemos os exemplos do E3.
-* **Wang et al. (2023)** propõem a autoconsistência: amostrar várias respostas e ficar com a mais votada. Usamos a
-  fração de votos como confiança do LLM, em vez da confiança que ele declara.
+* **Wang et al. (2023)** propõem a autoconsistência: amostrar várias respostas e ficar com a mais votada. O anotador
+  usa a fração de votos como confiança do LLM; nas execuções do P3, por custo, com uma amostra por par.
 * **Wolpert (1992)** descreve o empilhamento, já usado no P2 para o `lm_score`; no P3-C o nível 0 passa a ser o LLM.
 * **Ratner et al. (2017)**, com o Snorkel, formalizam a supervisão fraca: criar dados de treino com rotuladores
   imperfeitos. O P2 usou as regras como rotulador; o P3-F usa o LLM.
 * **Liu et al. (2021)** treinam o SapBERT para aproximar sinônimos do UMLS no espaço de embeddings, com o melhor
   resultado em seis bases de ligação de entidades médicas; é o reordenador do E2.
-* **Neumann et al. (2019)**, no scispaCy, ligam menções ao UMLS por TF-IDF de 3-gramas de caracteres; é o nosso
-  gerador de candidatos do E2.
+* **Neumann et al. (2019)**, no scispaCy, ligam menções ao UMLS por 3-gramas de caracteres; é a linha de base da
+  âncora do E2.
 * **Min et al. (2023)**, com o FActScore, decompõem texto gerado em fatos atômicos e verificam cada um contra uma
   fonte de conhecimento. Inspira a quebra de sentenças (E1) e a medida de alucinação do paciente virtual.
 * **Gardent et al. (2017)**, no desafio WebNLG, geram texto a partir de triplas de um grafo. O paciente virtual é
@@ -287,8 +287,8 @@ Base bibliográfica do plano, a aprofundar:
   GraphRAG, usam um grafo extraído por LLM como índice que ancora a geração.
 * **Cook & Triola (2009)** revisam os pacientes virtuais no ensino médico e apontam o desenvolvimento de raciocínio
   clínico como sua função mais singular, o que orienta a aplicação.
-* **Tang et al. (2023)** treinam modelos clínicos menores com dados sintéticos gerados por LLM; motiva o experimento
-  ousado de treinar o P2 com pacientes virtuais.
+* **Tang et al. (2023)** treinam modelos clínicos menores com dados sintéticos gerados por LLM; motiva um experimento
+  futuro, não feito aqui: treinar o P2 com textos de pacientes virtuais.
 
 ## Fonte de Dados Adicionais
 
@@ -301,6 +301,7 @@ Base bibliográfica do plano, a aprofundar:
   2.014, `SUB_PROCEDURE` 1.375, `IDENTICAL` 795, `AFTER` 398, `CAUSE` 149, `CO-OCCURRENCE` 5); 2.023 grupos de
   eventos simultâneos (`OVERLAP`); 1.270 marcas de negação ou incerteza.
 * **Ponte com o MultiCaRe:** documentos nomeados por PMID; 14 dos 200 estão no MultiCaRe.
+
 **Os quatro usos previstos no enunciado**, e qual fonte cobre cada um:
 
 | Uso | Fonte | O que foi feito |
@@ -334,7 +335,7 @@ O modelo do P1/P2 continua (`Article`, `Person`, `Age`, `Sex`, `Concept`, `Measu
 texto) e ganha, **implementado**:
 
 * **Propriedades novas:** `fonte` do artigo (`multicare` ou `maccrobat`); `metodo` de cada relação tipada (`p1`, `p2`,
-  `p3g` e, quando rodar, `llm`) com o seu `score`; e o `assertion_status` do P3 (escopo do P1 + propagação pela
+  `p3g`; as relações do LLM não entram no grafo final) com o seu `score`; e o `assertion_status` do P3 (escopo do P1 + propagação pela
   coordenação, seção *Resultados*).
 * **`DiagnosisProfile`**: a agregação de um diagnóstico (só doença ou neoplasia) sobre os pacientes reais que o têm.
   `INCLUDES` liga o perfil a cada conceito, com a `frequencia`, se o grafo liga o fato ao diagnóstico (`ligado`) e
@@ -582,7 +583,7 @@ flowchart LR
    cada aresta.
 4. **Ida e volta.** O caso narrado volta aos extratores P1, P2 e P3. Como a ficha é o gold *por construção*,
    mede-se a **fidelidade** (fatos da ficha recuperados) e a **alucinação** (fatos extraídos que não estavam na
-   ficha); uma amostra revisada à mão separa o que é erro do gerador do que é erro do extrator. É uma métrica sem
+   ficha). É uma métrica sem
    custo de anotação que avalia ao mesmo tempo o gerador e os três extratores, num texto de distribuição diferente.
 
 **Conversa natural com o paciente (E6).** Com `CLINICAL_KG_LLM_URL` configurada, o paciente responde pelo LLM, em
@@ -653,8 +654,6 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 
 ## Referências Bibliográficas
 
-* Liu F, Shareghi E, Meng Z, Basaldella M, Collier N. Self-Alignment Pretraining for Biomedical Entity
-  Representations (SapBERT). *NAACL.* 2021. <https://doi.org/10.18653/v1/2021.naacl-main.334>
 * Caufield JH, et al. A Comprehensive Typing System for Information Extraction from Clinical Narratives.
   *medRxiv.* 2019. <https://doi.org/10.1101/19009118>
 * Caufield JH. MACCROBAT. *figshare.* Dataset, versão 2 (MACCROBAT2020). 2020.

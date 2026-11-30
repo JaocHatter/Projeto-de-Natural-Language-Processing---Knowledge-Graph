@@ -161,7 +161,8 @@ def aba_feedback(perfis):
     else:
         st.error(f"Sua hipótese: **{r['hipotese']}**. O diagnóstico era **{r['diagnostico']}**.")
     pos = r["posicao_do_certo"]
-    st.write(f"Com os {r['levantados']} fatos que você levantou, o grafo põe o diagnóstico certo em "
+    fatos = "o fato" if r['levantados'] == 1 else f"os {r['levantados']} fatos"
+    st.write(f"Com {fatos} que você levantou, o grafo põe o diagnóstico certo em "
              f"**{pos}º lugar** entre {len(perfis)}.")
 
     c1, c2 = st.columns(2)
