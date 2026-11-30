@@ -13,6 +13,8 @@
   o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
 * **Aplicação Paciente Virtual:** roda localmente com o comando `make app-p3` abaixo
   (`src/clinical_kg/app/projeto3.py`).
+  Com `CLINICAL_KG_LLM_URL` e `CLINICAL_KG_LLM_MODELO` configuradas (por exemplo, o Ollama local), o paciente
+  conversa em linguagem natural pelo LLM, sempre conferido pela ficha.
 
 ```bash
 cd project3
@@ -363,9 +365,9 @@ Valem as do P1 e do P2 e, com o grafo do P3:
   | `app/projeto3.py` | a aplicação Paciente Virtual |
 
 * **LLM** com provedor configurável: qualquer endpoint compatível com a API de chat da OpenAI (API paga ou Ollama
-  local), escolhido por variáveis de ambiente, com cache de respostas em disco. Modelo a definir.
+  local), escolhido por variáveis de ambiente, com cache de respostas em disco. Modelo usado: `qwen2.5:7b` no Ollama local.
 * **sentence-transformers** com o `NeuML/pubmedbert-base-embeddings` (embeddings de sentença biomédicos) para o
-  P3-D e para escolher exemplos few-shot. Planejado: SapBERT para a ligação ao UMLS (E2).
+  P3-D e para escolher exemplos few-shot. **SapBERT** (`transformers`, vetor [CLS]) para ancorar no UMLS as menções propostas pelo LLM (E2).
 * **scikit-learn**: o nível 0 do P3-D (regressão logística sobre os embeddings).
 * **Streamlit e Cytoscape.js**: a aplicação, herdeira do visualizador do P2.
 * **pandas e pyarrow**: leitura do MultiCaRe completo (Parquet).
@@ -463,6 +465,28 @@ reextraídos (`make p3-ida-volta`):
 **Custo em chamadas ao LLM** (`make p3-llm-estimar`): P3-A e P3-B, 413 cada (2.065 com autoconsistência k = 5);
 P3-C, nenhuma a mais (usa os votos do P3-A); P3-E, 204 (só onde P1 e P2 discordam); P3-F, 2.391 (11.955 com k = 5).
 
+#### E2 · Menções do LLM ancoradas no UMLS com SapBERT
+
+*(resultados a preencher: `python -m clinical_kg.hibrido.entidades_llm anotar --docs 30` e depois `avaliar`)*
+
+O reconhecimento de entidades é o gargalo medido no MACCROBAT (gazetteer do P1: F1 exato 0,42, com sobreposição
+0,66). No E2, o LLM lê cada sentença de 30 documentos do MACCROBAT e propõe menções com a categoria. Duas verificações
+decidem o que fica: a **regra literal** (a menção tem de ser um trecho da sentença) e a **âncora no UMLS**: a menção
+é codificada com o **SapBERT** e comparada aos nomes dos conceitos UMLS do projeto; abaixo de um limiar de
+similaridade ela é descartada, acima ganha o CUI do vizinho mais próximo. Como linha de base da âncora, usamos o
+cosseno de trigramas de caracteres.
+
+| Variante (30 documentos do MACCROBAT) | Previstas | F1 exato | Precisão | Cobertura | F1 com sobreposição |
+|---|---|---|---|---|---|
+| Gazetteer do P1 | [__] | [__] | [__] | [__] | [__] |
+| LLM (só a regra literal) | [__] | [__] | [__] | [__] | [__] |
+| LLM ancorado com SapBERT | [__] | [__] | [__] | [__] | [__] |
+| Gazetteer + LLM ancorado com SapBERT | [__] | [__] | [__] | [__] | [__] |
+| Gazetteer + LLM ancorado por caracteres | [__] | [__] | [__] | [__] | [__] |
+
+Limitação: o vocabulário da âncora são os conceitos UMLS que o gazetteer achou nos corpora da aplicação (inclusive no
+próprio MACCROBAT), não o UMLS completo, que é licenciado e não está no repositório.
+
 ### Aplicação
 
 ![Atendimento](assets/images/p3_app_atendimento.png)
@@ -506,6 +530,24 @@ flowchart LR
    ficha); uma amostra revisada à mão separa o que é erro do gerador do que é erro do extrator. É uma métrica sem
    custo de anotação que avalia ao mesmo tempo o gerador e os três extratores, num texto de distribuição diferente.
 
+**Conversa natural com o paciente (E6).** Com `CLINICAL_KG_LLM_URL` configurada, o paciente responde pelo LLM, em
+linguagem de paciente, a partir só da ficha (`paciente/conversa.py`). Cada fala passa por uma **conferência** antes de
+aparecer: é reprovada se afirma um conceito do grafo que não está na ficha, se nega o que o paciente tem ou afirma o
+que ele nega, se não confirma um sintoma da ficha perguntado, ou se diz o diagnóstico. Uma fala reprovada é pedida de
+novo; reprovada outra vez, a resposta sai pela regra. A fidelidade é medida em 30 pacientes virtuais, com perguntas
+sobre cada sintoma que o paciente tem, cada sintoma que ele nega e sintomas de diagnósticos concorrentes que ele não
+tem (`python -m clinical_kg.paciente.conversa avaliar`):
+
+*(resultados a preencher)*
+
+| Perguntas | n | LLM sozinho: fiel | LLM sozinho: responde certo | Sistema (LLM + conferência): responde certo |
+|---|---|---|---|---|
+| Queixa principal | [__] | [__] | [__] | [__] |
+| Sintoma que o paciente tem | [__] | [__] | [__] | [__] |
+| Sintoma que o paciente nega | [__] | [__] | [__] | [__] |
+| Sintoma fora da ficha | [__] | [__] | [__] | [__] |
+| Todas | [__] | [__] | [__] | [__] |
+
 **Filtros de qualidade da aplicação** (o P1 não muda; `paciente/perfil.py` e `paciente/corpus.py`). O gazetteer acha
 conceitos UMLS válidos que não servem de fato clínico de um paciente virtual. Medimos e filtramos:
 * "tratamentos" cujos valores ligados são de concentração de laboratório viram exames ("lipase 1572 U/L": 93 de 107
@@ -528,23 +570,28 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 * **Embeddings de sentença (PubMedBERT):** atributos do classificador (P3-D) e recuperação dos exemplos do P3-B.
 * **No desenvolvimento:** apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
 
+**Implementado, resultados a preencher:**
+
+* **Menções de entidades propostas pelo LLM e ancoradas no UMLS com SapBERT (E2)**, medidas no MACCROBAT
+  (`hibrido/entidades_llm.py`; ver *Resultados*).
+* **Conversa natural com o paciente virtual (E6):** o LLM responde como paciente a partir só da ficha, e cada fala
+  passa por uma conferência com a ficha (`paciente/conversa.py`; ver *Aplicação*). A narração da apresentação do caso
+  pelo LLM também está disponível na aplicação.
+
 **Implementado, avaliação não executada:**
 
-* **Narrador LLM do paciente virtual (E6):** com `CLINICAL_KG_LLM_URL` configurada (por exemplo, o Ollama local), a
-  aplicação mostra a opção *Narrar com o LLM*, e o LLM escreve a apresentação do caso só a partir da ficha. O diálogo
-  com o estudante usa respostas por regras, sempre tiradas da ficha. A medida de fidelidade do narrador LLM na ida e
-  volta (`python -m clinical_kg.paciente.ida_volta --llm`) não foi executada: ela reextrai o texto gerado e precisa
-  do gazetteer UMLS completo, fora do repositório.
+* **Fidelidade do narrador LLM na ida e volta** (`python -m clinical_kg.paciente.ida_volta --llm`): reextrai o texto
+  gerado e precisa do gazetteer UMLS completo, fora do repositório.
 
 **Não feito (trabalho futuro):**
 
 * **Quebra de sentenças em proposições atômicas, verificadas por regras (E1)**, na linha da atividade
   *Breaking Sentences* da disciplina.
-* **Proposta de menções de entidades pelo LLM, ancoradas no UMLS com SapBERT (E2)**, que atacaria o gargalo do
-  reconhecimento de entidades (F1 0,49 no MACCROBAT).
 
 ## Referências Bibliográficas
 
+* Liu F, Shareghi E, Meng Z, Basaldella M, Collier N. Self-Alignment Pretraining for Biomedical Entity
+  Representations (SapBERT). *NAACL.* 2021. <https://doi.org/10.18653/v1/2021.naacl-main.334>
 * Caufield JH, et al. A Comprehensive Typing System for Information Extraction from Clinical Narratives.
   *medRxiv.* 2019. <https://doi.org/10.1101/19009118>
 * Caufield JH. MACCROBAT. *figshare.* Dataset, versão 2 (MACCROBAT2020). 2020.
