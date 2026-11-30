@@ -186,11 +186,11 @@ Intervalos de 95% do bootstrap pareado por caso (10.000 reamostragens). Tabelas 
 | P2 completo | gold | 0,687 | 0,833 | 0,753 | 0,913 | — |
 | P2 supervisão fraca (do P2) | etiquetas das regras do P1 | 0,595 | 0,783 | 0,676 | 0,786 | |
 | P3-A · LLM zero-shot | — | 0,500 | 0,525 | 0,512 | 0,595 | −0,241 [−0,287, −0,194] |
-| P3-B · LLM few-shot | gold (casos de treino) | 0,583 | **0,891** | 0,705 | 0,721 | −0,048 [−0,084, −0,014] |
+| P3-B · LLM few-shot | gold (casos de treino) | 0,583 | 0,891 | 0,705 | 0,721 | −0,048 [−0,084, −0,014] |
 | P3-C · P2 + LLM | gold | 0,693 | 0,819 | 0,751 | 0,917 | −0,002 [−0,025, +0,016] |
 | P3-D · P2 + embeddings | gold | 0,694 | 0,819 | 0,751 | 0,917 | −0,001 [−0,014, +0,016] |
 | P3-E · Cascata | gold | 0,671 | 0,738 | 0,703 | 0,920 | −0,051 [−0,082, −0,025] |
-| P3-F · Supervisão fraca com LLM | etiquetas do LLM | | | | | *não executado* |
+| P3-F · Supervisão fraca com LLM | etiquetas do LLM | 0,528 | **0,928** | 0,673 | 0,590 | −0,080 [−0,108, −0,054] |
 | **P3-G · P2 + MACCROBAT** | gold e MACCROBAT | 0,682 | 0,873 | **0,766** | 0,886 | **+0,013 [+0,003, +0,022]** |
 | P3-G + P3-D | gold e MACCROBAT | 0,686 | 0,869 | 0,766 | 0,885 | +0,014 [−0,005, +0,038] |
 
@@ -202,8 +202,8 @@ As variantes com LLM usam o **qwen2.5:7b** (Ollama, local), zero-shot, temperatu
 as respostas estão em `data/interim/cache/llm_cache.jsonl` e os vetores do PubMedBERT que escolhem os exemplos do
 few-shot em `data/interim/cache/embeddings/`, então `make p3-llm-avaliar` refaz a tabela sem o modelo. No P3-B, cada
 par recebe exemplos do gold escolhidos por similaridade, só de casos de treino (o caso avaliado fica de fora).
-P3-F (supervisão fraca, 2.391 chamadas) não foi executada por falta de tempo de máquina; o código está pronto e
-testado.
+No P3-F, o LLM rotulou os 2.391 pares candidatos (zero-shot) e o P2 foi treinado com essas etiquetas no lugar das
+etiquetas das regras.
 
 **2. Gold externo do MACCROBAT** (anotação só humana; mede a generalização para fora do MultiCaRe; `make p3-externo`
 e `make p3-etapas`). Nas relações, as entidades são as do gold, para isolar a decisão de relação:
@@ -394,6 +394,12 @@ Valem as do P1 e do P2 e, com o grafo do P3:
   usar `COORDINATE_WITH` (16 → 44 acertos) e acerta **os 4 `CAUSED_BY`**. A precisão (0,583) ainda fica abaixo da do
   P2: o LLM continua propondo relação demais (141 dos 192 pares sem relação), e por isso o F1 fica 0,048 abaixo
   do P2 [−0,084, −0,014].
+* **Para treinar, julgamentos humanos valem mais que etiquetas do LLM (P3-F × P3-G).** Treinado com as etiquetas
+  do LLM nos 2.391 candidatos, o P2 chega à maior cobertura de todas (0,928), mas a precisão cai para 0,528 e o F1
+  para 0,673 (−0,080 [−0,108, −0,054]) — praticamente o mesmo da supervisão fraca com as regras do P1 (0,676).
+  Trocar o rotulador automático (regras → LLM de 7B) não ajudou; trocar por julgamentos humanos de outro corpus
+  (P3-G) foi a única fonte que superou o P2 (+0,013). Isso responde à pergunta 2 e reforça a hipótese do P2: o que
+  falta são julgamentos humanos, não mais texto rotulado automaticamente.
 * **Combinar o voto do LLM com o P2 não muda o F1.** No empilhamento (P3-C), o classificador aprende a pesar pouco
   o voto do LLM: −0,002 [−0,025, +0,016], dentro do ruído. Na cascata (P3-E) o LLM arbitra os 204 pares em que
   P1 e P2 discordam e o F1 cai para 0,703 (−0,051 [−0,082, −0,025]): onde as duas técnicas discordam, o LLM
@@ -508,7 +514,8 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 ## Como Modelos de Linguagem foram Usados
 
 Executado: anotação zero-shot (P3-A) e few-shot com exemplos recuperados por embeddings (P3-B), voto do LLM como
-atributo (P3-C) e LLM como árbitro da cascata (P3-E), com o qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
+atributo (P3-C), LLM como árbitro da cascata (P3-E) e LLM como rotulador da supervisão fraca (P3-F), com o
+qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
 planejado, como abaixo.
 
 Planejado:
