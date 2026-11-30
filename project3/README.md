@@ -186,7 +186,7 @@ Intervalos de 95% do bootstrap pareado por caso (10.000 reamostragens). Tabelas 
 | P2 completo | gold | 0,687 | 0,833 | 0,753 | 0,913 | — |
 | P2 supervisão fraca (do P2) | etiquetas das regras do P1 | 0,595 | 0,783 | 0,676 | 0,786 | |
 | P3-A · LLM zero-shot | — | 0,500 | 0,525 | 0,512 | 0,595 | −0,241 [−0,287, −0,194] |
-| P3-B · LLM few-shot | gold (casos de treino) | | | | | *não executado* |
+| P3-B · LLM few-shot | gold (casos de treino) | 0,583 | **0,891** | 0,705 | 0,721 | −0,048 [−0,084, −0,014] |
 | P3-C · P2 + LLM | gold | 0,693 | 0,819 | 0,751 | 0,917 | −0,002 [−0,025, +0,016] |
 | P3-D · P2 + embeddings | gold | 0,694 | 0,819 | 0,751 | 0,917 | −0,001 [−0,014, +0,016] |
 | P3-E · Cascata | gold | 0,671 | 0,738 | 0,703 | 0,920 | −0,051 [−0,082, −0,025] |
@@ -199,9 +199,11 @@ coincidem com os do README do P2 (resultados regenerados no PR #8). A linha da s
 (`fraco_completo`) e não foi recalculada aqui.
 
 As variantes com LLM usam o **qwen2.5:7b** (Ollama, local), zero-shot, temperatura 0 e uma amostra por par (k = 1);
-as 413 respostas estão em `data/interim/cache/llm_cache.jsonl`, então `make p3-llm-avaliar` refaz a tabela sem o
-modelo. P3-B (few-shot) e P3-F (supervisão fraca, 2.391 chamadas) não foram executadas por falta de tempo de
-máquina; o código está pronto e testado.
+as respostas estão em `data/interim/cache/llm_cache.jsonl` e os vetores do PubMedBERT que escolhem os exemplos do
+few-shot em `data/interim/cache/embeddings/`, então `make p3-llm-avaliar` refaz a tabela sem o modelo. No P3-B, cada
+par recebe exemplos do gold escolhidos por similaridade, só de casos de treino (o caso avaliado fica de fora).
+P3-F (supervisão fraca, 2.391 chamadas) não foi executada por falta de tempo de máquina; o código está pronto e
+testado.
 
 **2. Gold externo do MACCROBAT** (anotação só humana; mede a generalização para fora do MultiCaRe; `make p3-externo`
 e `make p3-etapas`). Nas relações, as entidades são as do gold, para isolar a decisão de relação:
@@ -387,19 +389,24 @@ Valem as do P1 e do P2 e, com o grafo do P3:
   Em compensação, **acerta 3 dos 4 `CAUSED_BY`**, a relação que nenhuma configuração do P2 aprendeu (0 de 4),
   ao custo de 11 falsos positivos. É a evidência a favor da hipótese de que o que falta para `CAUSED_BY` é
   conhecimento léxico.
+* **Exemplos no prompt ajudam muito o LLM (P3-B).** Com exemplos do gold escolhidos por similaridade, o F1 do LLM
+  sobe de 0,512 para 0,705 e a cobertura chega a **0,891, a maior de todas as variantes** (P2: 0,833). Ele passa a
+  usar `COORDINATE_WITH` (16 → 44 acertos) e acerta **os 4 `CAUSED_BY`**. A precisão (0,583) ainda fica abaixo da do
+  P2: o LLM continua propondo relação demais (141 dos 192 pares sem relação), e por isso o F1 fica 0,048 abaixo
+  do P2 [−0,084, −0,014].
 * **Combinar o voto do LLM com o P2 não muda o F1.** No empilhamento (P3-C), o classificador aprende a pesar pouco
   o voto do LLM: −0,002 [−0,025, +0,016], dentro do ruído. Na cascata (P3-E) o LLM arbitra os 204 pares em que
   P1 e P2 discordam e o F1 cai para 0,703 (−0,051 [−0,082, −0,025]): onde as duas técnicas discordam, o LLM
   de 7B escolhe pior que o P2.
 
-| Relação (P3-A × P2) | No gold | LLM acertos / falsos positivos | P2 acertos / falsos positivos |
-|---|---|---|---|
-| `CAUSED_BY` | 4 | **3** / 11 | 0 / 1 |
-| `LOCATED_IN` | 42 | 17 / 21 | 32 / 17 |
-| `TREATED_WITH` | 32 | 11 / 44 | 21 / 16 |
-| `REVEALED_BY` | 20 | 13 / 70 | 11 / 24 |
-| `COORDINATE_WITH` | 80 | 16 / 3 | 65 / 28 |
-| `HAS_DIAGNOSIS` | 21 | 2 / 1 | 19 / 4 |
+| Relação | No gold | P3-A zero-shot (acertos / FP) | P3-B few-shot (acertos / FP) | P2 (acertos / FP) |
+|---|---|---|---|---|
+| `CAUSED_BY` | 4 | 3 / 11 | **4** / 20 | 0 / 1 |
+| `LOCATED_IN` | 42 | 17 / 21 | 23 / 18 | 32 / 17 |
+| `TREATED_WITH` | 32 | 11 / 44 | 25 / 36 | 21 / 16 |
+| `REVEALED_BY` | 20 | 13 / 70 | 17 / 79 | 11 / 24 |
+| `COORDINATE_WITH` | 80 | 16 / 3 | 44 / 16 | 65 / 28 |
+| `HAS_DIAGNOSIS` | 21 | 2 / 1 | 12 / 4 | 19 / 4 |
 
 * **O reconhecimento de entidades é o gargalo.** As entidades do gazetteer acertam F1 0,49 (sobreposição e tipo) no
   MACCROBAT, e o vínculo valor → exame cai de 0,87 para 0,46 quando as entidades do gold dão lugar às do gazetteer.
@@ -500,8 +507,8 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 
 ## Como Modelos de Linguagem foram Usados
 
-Executado: anotação zero-shot de relações (P3-A), voto do LLM como atributo (P3-C) e LLM como árbitro da cascata
-(P3-E), com o qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
+Executado: anotação zero-shot (P3-A) e few-shot com exemplos recuperados por embeddings (P3-B), voto do LLM como
+atributo (P3-C) e LLM como árbitro da cascata (P3-E), com o qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
 planejado, como abaixo.
 
 Planejado:
