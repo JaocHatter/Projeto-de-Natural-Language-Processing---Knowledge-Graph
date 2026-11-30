@@ -11,8 +11,13 @@
   [![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JaocHatter/Projeto-de-Natural-Language-Processing---Knowledge-Graph/blob/main/project3/pipelines/notebooks/projeto3.ipynb)
   — `Ambiente de execução → Executar tudo`. A primeira célula clona o repositório; o caderno percorre o MACCROBAT,
   o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
-* **Aplicação Paciente Virtual:** roda localmente com o comando `make app-p3` abaixo
-  (`src/clinical_kg/app/projeto3.py`).
+* **Aplicação Paciente Virtual:** roda localmente com dois comandos, sem UMLS e sem LLM (Python 3.11+):
+  ```bash
+  pip install -r project3/app_web/requirements.txt
+  streamlit run project3/app_web/streamlit_app.py
+  ```
+  O `app_web/streamlit_app.py` é a mesma aplicação (`src/clinical_kg/app/projeto3.py`, ou `make app-p3`) com o
+  caminho já configurado, pronta também para o Streamlit Community Cloud.
   Com `CLINICAL_KG_LLM_URL` e `CLINICAL_KG_LLM_MODELO` configuradas (por exemplo, o Ollama local), o paciente
   conversa em linguagem natural pelo LLM, sempre conferido pela ficha.
 
