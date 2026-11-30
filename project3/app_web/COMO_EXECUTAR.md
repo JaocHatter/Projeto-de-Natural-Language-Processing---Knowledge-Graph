@@ -11,7 +11,7 @@ Há dois jeitos de usar a aplicação do Projeto 3:
 
 ## 1. Online (sem instalar nada)
 
-Abra o link: *(link a preencher após o deploy no Streamlit Community Cloud)*
+Abra o link: **<https://paciente-virtual-p3.streamlit.app/>**
 
 * Se aparecer uma tela dizendo que a aplicação está dormindo, clique no botão para acordá-la. Ela hiberna depois de
   12 horas sem visitas.

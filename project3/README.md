@@ -13,7 +13,7 @@
   o P3-G com bootstrap, as variantes com LLM (lidas do cache, sem chave de API), o paciente virtual e a ida e volta.
 * **Aplicação Paciente Virtual** (`src/clinical_kg/app/projeto3.py`), de dois jeitos. Passo a passo completo,
   com pré-requisitos e solução de problemas, em [`app_web/COMO_EXECUTAR.md`](app_web/COMO_EXECUTAR.md).
-  * **Online, sem instalar nada:** *(link a preencher após o deploy no Streamlit Community Cloud)*. Sem GPU na
+  * **Online, sem instalar nada:** **<https://paciente-virtual-p3.streamlit.app/>** (Streamlit Community Cloud). Sem GPU na
     nuvem, o paciente responde pelas regras (ou por um LLM via API, se configurado).
   * **Local, com o qwen2.5:7b avaliado nos slides (Ollama):** na raiz do repositório,
     `powershell -ExecutionPolicy Bypass -File project3/app_web/abrir_app.ps1` (Windows) ou
