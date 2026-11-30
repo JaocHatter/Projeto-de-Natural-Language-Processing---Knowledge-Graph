@@ -67,7 +67,9 @@ def cmd_estimar(args):
     print(f"gold: {len(gold)} pares; candidatos dos 50 casos: {len(fracos)}")
     p1 = prever_validando(gold, textos_dos_casos(), "p1")
     p2 = prever_validando(gold, textos_dos_casos(), "completo")
-    discordam = sum(1 for (_, a), (_, b) in zip(p1, p2) if a != b)
+    # P1 vem na ordem do gold e P2 agrupado por caso: compara pela chave do par, não pela posição.
+    p2_por_chave = {e.chave: r for e, r in p2}
+    discordam = sum(1 for e, a in p1 if a != p2_por_chave[e.chave])
     linhas = [("P3-A zero-shot", len(gold)), ("P3-B few-shot", len(gold)),
               (f"P3-B few-shot, autoconsistência k={K_AUTOCONSISTENCIA}", K_AUTOCONSISTENCIA * len(gold)),
               ("P3-C empilhamento (usa os votos do P3-A)", 0),

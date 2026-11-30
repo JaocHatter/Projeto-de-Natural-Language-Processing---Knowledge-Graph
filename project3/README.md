@@ -185,18 +185,23 @@ Intervalos de 95% do bootstrap pareado por caso (10.000 reamostragens). Tabelas 
 | P1 (regras à mão) | — | 0,602 | 0,656 | 0,628 | 0,772 | −0,126 [−0,180, −0,084] |
 | P2 completo | gold | 0,687 | 0,833 | 0,753 | 0,913 | — |
 | P2 supervisão fraca (do P2) | etiquetas das regras do P1 | 0,595 | 0,783 | 0,676 | 0,786 | |
-| P3-A · LLM zero-shot | — | | | | | *(a preencher)* |
-| P3-B · LLM few-shot | gold (casos de treino) | | | | | *(a preencher)* |
-| P3-C · P2 + LLM | gold | | | | | *(a preencher)* |
+| P3-A · LLM zero-shot | — | 0,500 | 0,525 | 0,512 | 0,595 | −0,241 [−0,287, −0,194] |
+| P3-B · LLM few-shot | gold (casos de treino) | | | | | *não executado* |
+| P3-C · P2 + LLM | gold | 0,693 | 0,819 | 0,751 | 0,917 | −0,002 [−0,025, +0,016] |
 | P3-D · P2 + embeddings | gold | 0,694 | 0,819 | 0,751 | 0,917 | −0,001 [−0,014, +0,016] |
-| P3-E · Cascata | gold | | | | | *(a preencher)* |
-| P3-F · Supervisão fraca com LLM | etiquetas do LLM | | | | | *(a preencher)* |
+| P3-E · Cascata | gold | 0,671 | 0,738 | 0,703 | 0,920 | −0,051 [−0,082, −0,025] |
+| P3-F · Supervisão fraca com LLM | etiquetas do LLM | | | | | *não executado* |
 | **P3-G · P2 + MACCROBAT** | gold e MACCROBAT | 0,682 | 0,873 | **0,766** | 0,886 | **+0,013 [+0,003, +0,022]** |
 | P3-G + P3-D | gold e MACCROBAT | 0,686 | 0,869 | 0,766 | 0,885 | +0,014 [−0,005, +0,038] |
 
 P1 e P2 são recalculados na mesma execução das variantes do P3, então as diferenças são comparáveis; os números
 coincidem com os do README do P2 (resultados regenerados no PR #8). A linha da supervisão fraca vem do P2
 (`fraco_completo`) e não foi recalculada aqui.
+
+As variantes com LLM usam o **qwen2.5:7b** (Ollama, local), zero-shot, temperatura 0 e uma amostra por par (k = 1);
+as 413 respostas estão em `data/interim/cache/llm_cache.jsonl`, então `make p3-llm-avaliar` refaz a tabela sem o
+modelo. P3-B (few-shot) e P3-F (supervisão fraca, 2.391 chamadas) não foram executadas por falta de tempo de
+máquina; o código está pronto e testado.
 
 **2. Gold externo do MACCROBAT** (anotação só humana; mede a generalização para fora do MultiCaRe; `make p3-externo`
 e `make p3-etapas`). Nas relações, as entidades são as do gold, para isolar a decisão de relação:
@@ -376,6 +381,26 @@ Valem as do P1 e do P2 e, com o grafo do P3:
 * **Fora do MultiCaRe, o P2 generaliza onde aprendeu e falha onde não aprendeu.** No MACCROBAT, `LOCATED_IN` sobe de
   0,52 (P1) para 0,77 (P2), mas `CAUSED_BY` cai de 0,39 para 0,02: com 4 exemplos, o P2 desaprende o que as regras
   sabiam.
+* **O LLM sozinho fica bem abaixo do P2 (P3-A), mas acerta onde o P2 não acerta.** O F1 cai para 0,512
+  (−0,241 [−0,287, −0,194]): o qwen2.5:7b propõe relação em 116 dos 192 pares sem relação do gold, usa
+  `REVEALED_BY` e `TREATED_WITH` de mais (70 e 44 falsos positivos) e quase não usa `COORDINATE_WITH` (16 de 80).
+  Em compensação, **acerta 3 dos 4 `CAUSED_BY`**, a relação que nenhuma configuração do P2 aprendeu (0 de 4),
+  ao custo de 11 falsos positivos. É a evidência a favor da hipótese de que o que falta para `CAUSED_BY` é
+  conhecimento léxico.
+* **Combinar o voto do LLM com o P2 não muda o F1.** No empilhamento (P3-C), o classificador aprende a pesar pouco
+  o voto do LLM: −0,002 [−0,025, +0,016], dentro do ruído. Na cascata (P3-E) o LLM arbitra os 204 pares em que
+  P1 e P2 discordam e o F1 cai para 0,703 (−0,051 [−0,082, −0,025]): onde as duas técnicas discordam, o LLM
+  de 7B escolhe pior que o P2.
+
+| Relação (P3-A × P2) | No gold | LLM acertos / falsos positivos | P2 acertos / falsos positivos |
+|---|---|---|---|
+| `CAUSED_BY` | 4 | **3** / 11 | 0 / 1 |
+| `LOCATED_IN` | 42 | 17 / 21 | 32 / 17 |
+| `TREATED_WITH` | 32 | 11 / 44 | 21 / 16 |
+| `REVEALED_BY` | 20 | 13 / 70 | 11 / 24 |
+| `COORDINATE_WITH` | 80 | 16 / 3 | 65 / 28 |
+| `HAS_DIAGNOSIS` | 21 | 2 / 1 | 19 / 4 |
+
 * **O reconhecimento de entidades é o gargalo.** As entidades do gazetteer acertam F1 0,49 (sobreposição e tipo) no
   MACCROBAT, e o vínculo valor → exame cai de 0,87 para 0,46 quando as entidades do gold dão lugar às do gazetteer.
   É o argumento para o E2 (menções propostas pelo LLM, ancoradas no UMLS).
@@ -411,11 +436,12 @@ reextraídos (`make p3-ida-volta`):
   P2 no gold (tipo certo 0,77 → 0,91).
 * P2 e P3 empatam na ida e volta porque as fichas não têm `CAUSED_BY` nem `LOCATED_IN`, as únicas relações em que
   o P3-G difere.
-* *(a preencher)* O narrador LLM (`python -m clinical_kg.paciente.ida_volta --llm`): com ele, a mesma medida passa a
-  avaliar também o quanto o LLM omite ou inventa.
+* O narrador LLM (`python -m clinical_kg.paciente.ida_volta --llm`) não foi executado: exige o gazetteer UMLS
+  completo, que não está no repositório. Com ele, a mesma medida passa a avaliar também o quanto o LLM omite ou
+  inventa.
 
 **Custo em chamadas ao LLM** (`make p3-llm-estimar`): P3-A e P3-B, 413 cada (2.065 com autoconsistência k = 5);
-P3-C, nenhuma a mais (usa os votos do P3-A); P3-E, 340 (só onde P1 e P2 discordam); P3-F, 2.391 (11.955 com k = 5).
+P3-C, nenhuma a mais (usa os votos do P3-A); P3-E, 204 (só onde P1 e P2 discordam); P3-F, 2.391 (11.955 com k = 5).
 
 ### Aplicação
 
@@ -473,6 +499,10 @@ conceitos UMLS válidos que não servem de fato clínico de um paciente virtual.
 Restam termos vagos que escapam aos filtros: é a limitação de um grafo extraído por regras, e um motivo para o E2.
 
 ## Como Modelos de Linguagem foram Usados
+
+Executado: anotação zero-shot de relações (P3-A), voto do LLM como atributo (P3-C) e LLM como árbitro da cascata
+(P3-E), com o qwen2.5:7b local; embeddings de sentença como atributos (P3-D). O restante está implementado ou
+planejado, como abaixo.
 
 Planejado:
 

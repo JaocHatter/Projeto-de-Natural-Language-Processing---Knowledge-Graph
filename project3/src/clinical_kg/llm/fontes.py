@@ -61,8 +61,11 @@ def prever_cascata(p1, p2, votos: dict):
     Devolve também quantos pares precisaram do LLM, o custo da variante.
     """
     saida, consultas = [], 0
-    for (e, r1), (e2, r2) in zip(p1, p2):
-        assert e.chave == e2.chave
+    # O P1 devolve os pares na ordem do gold; o P2 validado, agrupados por caso. Casa pela chave.
+    p2_por_chave = {e.chave: r for e, r in p2}
+    assert len(p2_por_chave) == len(p1) == len(p2)
+    for e, r1 in p1:
+        r2 = p2_por_chave[e.chave]
         if r1 == r2:
             saida.append((e, r1))
             continue
