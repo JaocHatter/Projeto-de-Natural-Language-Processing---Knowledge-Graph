@@ -467,8 +467,6 @@ P3-C, nenhuma a mais (usa os votos do P3-A); P3-E, 204 (só onde P1 e P2 discord
 
 #### E2 · Menções do LLM ancoradas no UMLS com SapBERT
 
-*(resultados a preencher: `python -m clinical_kg.hibrido.entidades_llm anotar --docs 30` e depois `avaliar`)*
-
 O reconhecimento de entidades é o gargalo medido no MACCROBAT (gazetteer do P1: F1 exato 0,42, com sobreposição
 0,66). No E2, o LLM lê cada sentença de 30 documentos do MACCROBAT e propõe menções com a categoria. Duas verificações
 decidem o que fica: a **regra literal** (a menção tem de ser um trecho da sentença) e a **âncora no UMLS**: a menção
@@ -476,13 +474,29 @@ decidem o que fica: a **regra literal** (a menção tem de ser um trecho da sent
 similaridade ela é descartada, acima ganha o CUI do vizinho mais próximo. Como linha de base da âncora, usamos o
 cosseno de trigramas de caracteres.
 
-| Variante (30 documentos do MACCROBAT) | Previstas | F1 exato | Precisão | Cobertura | F1 com sobreposição |
+Amostra: 30 documentos do MACCROBAT (771 sentenças, 2.288 entidades no gold), qwen2.5:7b, limiar de similaridade 0,6
+(os limiares 0,7 e 0,8 estão em `data/processed/resultados/maccrobat/p3_e2_entidades.csv`).
+
+| Variante | Previstas | F1 exato | Precisão | Cobertura | F1 com sobreposição |
 |---|---|---|---|---|---|
-| Gazetteer do P1 | [__] | [__] | [__] | [__] | [__] |
-| LLM (só a regra literal) | [__] | [__] | [__] | [__] | [__] |
-| LLM ancorado com SapBERT | [__] | [__] | [__] | [__] | [__] |
-| Gazetteer + LLM ancorado com SapBERT | [__] | [__] | [__] | [__] | [__] |
-| Gazetteer + LLM ancorado por caracteres | [__] | [__] | [__] | [__] | [__] |
+| Gazetteer do P1 | 1.797 | 0,439 | 0,499 | 0,392 | 0,674 |
+| LLM (só a regra literal) | 1.735 | 0,459 | 0,532 | 0,403 | 0,704 |
+| LLM ancorado com SapBERT | 1.603 | 0,454 | 0,551 | 0,386 | 0,692 |
+| **Gazetteer + LLM** | 2.376 | **0,505** | 0,495 | **0,514** | **0,750** |
+| Gazetteer + LLM ancorado com SapBERT | 2.271 | 0,504 | 0,506 | 0,503 | 0,748 |
+| Gazetteer + LLM ancorado por caracteres | 2.044 | 0,482 | 0,510 | 0,456 | 0,721 |
+
+* **O LLM reconhece entidades um pouco melhor que o gazetteer** (F1 exato 0,459 contra 0,439; com sobreposição,
+  0,704 contra 0,674), e quase não parafraseia: a regra literal descartou 23 das 1.758 menções propostas (1,3%).
+* **Somados, os dois são o melhor resultado: F1 exato 0,505 (+0,066) e com sobreposição 0,750 (+0,076)**, porque
+  acham entidades diferentes; a cobertura sobe de 0,39 para 0,51.
+* **A âncora no SapBERT não aumenta o F1.** Ela troca cobertura por precisão (a precisão do LLM sobe de 0,53 para
+  0,55 no limiar 0,6 e para 0,61 no 0,8), e o F1 fica igual ou cai. O SapBERT é melhor que a linha de base de
+  trigramas de caracteres em todos os limiares (0,504 contra 0,482 na soma com o gazetteer, limiar 0,6): ancora sem
+  descartar menções boas que só não se parecem na grafia. O ganho dele é dar um CUI a cada menção do LLM, o que a
+  regra literal sozinha não faz.
+* O F1 com tipo continua baixo para todos (0,34–0,38): os esquemas de categorias do MACCROBAT e do P1 não se
+  encaixam um a um (por exemplo, sinais × achados).
 
 Limitação: o vocabulário da âncora são os conceitos UMLS que o gazetteer achou nos corpora da aplicação (inclusive no
 próprio MACCROBAT), não o UMLS completo, que é licenciado e não está no repositório.
@@ -538,15 +552,28 @@ novo; reprovada outra vez, a resposta sai pela regra. A fidelidade é medida em 
 sobre cada sintoma que o paciente tem, cada sintoma que ele nega e sintomas de diagnósticos concorrentes que ele não
 tem (`python -m clinical_kg.paciente.conversa avaliar`):
 
-*(resultados a preencher)*
-
-| Perguntas | n | LLM sozinho: fiel | LLM sozinho: responde certo | Sistema (LLM + conferência): responde certo |
+| Perguntas (30 pacientes, qwen2.5:7b) | n | LLM sozinho: aprovado pela conferência | LLM sozinho: responde certo | Sistema (LLM + conferência): responde certo |
 |---|---|---|---|---|
-| Queixa principal | [__] | [__] | [__] | [__] |
-| Sintoma que o paciente tem | [__] | [__] | [__] | [__] |
-| Sintoma que o paciente nega | [__] | [__] | [__] | [__] |
-| Sintoma fora da ficha | [__] | [__] | [__] | [__] |
-| Todas | [__] | [__] | [__] | [__] |
+| Queixa principal | 30 | 0,833 | 0,467 | 0,533 |
+| Sintoma que o paciente tem | 55 | 0,509 | 0,618 | **1,000** |
+| Sintoma que o paciente nega | 25 | 0,960 | 1,000 | **1,000** |
+| Sintoma fora da ficha | 60 | 0,933 | 0,900 | 0,917 |
+| **Todas** | 170 | 0,782 | 0,747 | **0,888** |
+
+A medida automática é léxica: conta como certa a resposta que usa o nome do fato como está na ficha. Por isso
+revisamos à mão as 19 respostas finais que ela marcou como erradas, comparando com a ficha de cada paciente:
+* **14 estavam certas, em palavras de paciente**: "feeling really yellow" para *jaundice*, "dark stuff in my stool"
+  para *melena*, "my heart feels like it's racing" para *tachycardia*, "fluid in my belly" para *ascites*;
+* 2 estavam certas, mas acrescentavam enjoo ("queasy") que não estava na ficha;
+* 1 era de uma ficha sem queixa principal, sem resposta certa possível;
+* **2 eram erros de verdade**: uma resposta evasiva e uma alucinação (o paciente confirmou náusea e vômito que não
+  tinha; a conferência não pegou porque a fala usava "queasy" e "vomited").
+
+Numa amostra aleatória de 30 respostas que a medida deu como certas, as 30 eram fiéis à ficha. **Na revisão, 2 das
+169 respostas avaliáveis estavam erradas.** A conferência é o que garante isso para os sintomas da ficha (0,62 → 1,00);
+o custo é que ela também é léxica: recusa respostas boas em linguagem de paciente (21 vezes "não confirmou o que
+tem") e, nesses casos, a fala sai pela regra, certa mas menos natural. Uma conferência por sinônimos (o próprio
+SapBERT do E2) é o próximo passo.
 
 **Filtros de qualidade da aplicação** (o P1 não muda; `paciente/perfil.py` e `paciente/corpus.py`). O gazetteer acha
 conceitos UMLS válidos que não servem de fato clínico de um paciente virtual. Medimos e filtramos:
@@ -568,15 +595,12 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 * **Combinação com o classificador do P2 (E4):** voto do LLM como atributo (P3-C), LLM como árbitro só onde P1 e P2
   discordam (P3-E) e LLM como rotulador da supervisão fraca (P3-F).
 * **Embeddings de sentença (PubMedBERT):** atributos do classificador (P3-D) e recuperação dos exemplos do P3-B.
-* **No desenvolvimento:** apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
-
-**Implementado, resultados a preencher:**
-
-* **Menções de entidades propostas pelo LLM e ancoradas no UMLS com SapBERT (E2)**, medidas no MACCROBAT
-  (`hibrido/entidades_llm.py`; ver *Resultados*).
+* **Menções de entidades propostas pelo LLM e ancoradas no UMLS com SapBERT (E2)**, medidas em 30 documentos do
+  MACCROBAT (`hibrido/entidades_llm.py`; ver *Resultados*).
 * **Conversa natural com o paciente virtual (E6):** o LLM responde como paciente a partir só da ficha, e cada fala
   passa por uma conferência com a ficha (`paciente/conversa.py`; ver *Aplicação*). A narração da apresentação do caso
   pelo LLM também está disponível na aplicação.
+* **No desenvolvimento:** apoio de um assistente de IA (Claude Code) sob a direção da equipe, como no P2.
 
 **Implementado, avaliação não executada:**
 
