@@ -119,9 +119,9 @@ texto se alinhar, esses 14 viram um gold humano sobre o próprio texto do MultiC
 vários fatos ("...erythrocyte sedimentation rate of 120 mm/h, C-reactive protein of 91 mg/dl, a white blood cell
 count of 28,000/mm3..."). O LLM reescreve cada sentença como proposições atômicas, um fato por linha, e uma regra
 verifica cada proposição: todo número e toda palavra de conteúdo dela têm de estar na sentença original, senão ela é
-descartada. As proposições formam a "árvore de conhecimento" sentença → proposição → conceito. Medida: os 2.747
-vínculos exame → valor e os 553 medicamento → dose do MACCROBAT, comparando a etapa de medidas do P1 rodando sobre
-o texto original e sobre as proposições.
+descartada. Cada medida passa a ser ligada à entidade que está na mesma proposição que o seu número. Medida: os
+vínculos exame → valor e medicamento → dose do MACCROBAT, ligando com a regra do P1 sobre o texto original e com as
+proposições.
 
 **E2 · Entidades: gazetteer + LLM, ancorados no UMLS.** O gazetteer do P1 continua; o LLM propõe as menções que ele
 não encontra (variações, abreviações, paráfrases). Cada proposta é ligada ao UMLS em dois passos: candidatos por
@@ -225,8 +225,8 @@ e `make p3-etapas`). Nas relações, as entidades são as do gold, para isolar a
 | Hipótese/incerteza (F1) | 217 | 0,215 | = P1 | 0,229 | |
 | `LOCATED_IN` (F1) | 2.800 | 0,519 | **0,765** | treina nele | |
 | `CAUSED_BY` (F1) | 113 | 0,388 | 0,016 | treina nele | |
-| Exame → valor: valor achado / ligado ao exame certo | 1.173 numéricos | 0,596 / 0,866 | = P1 | = P1 | *(E1)* |
-| Medicamento → dose: dose achada / ligada certo | 282 numéricas | 0,901 / 0,874 | = P1 | = P1 | *(E1)* |
+| Exame → valor: valor achado / ligado ao exame certo | 1.173 numéricos | 0,596 / 0,866 | = P1 | = P1 | ligado: **0,881** (E1) |
+| Medicamento → dose: dose achada / ligada certo | 282 numéricas | 0,901 / 0,874 | = P1 | = P1 | ligada: **0,902** (E1) |
 
 As relações anotadas que o gerador de candidatos do P1 nunca propõe ficam fora: ele propõe 81% dos `LOCATED_IN` e
 69% dos `CAUSED_BY` anotados (coluna `teto_do_gerador`). O vínculo de valores cai para 0,458 (exames) e 0,594
@@ -465,6 +465,39 @@ reextraídos (`make p3-ida-volta`):
 **Custo em chamadas ao LLM** (`make p3-llm-estimar`): P3-A e P3-B, 413 cada (2.065 com autoconsistência k = 5);
 P3-C, nenhuma a mais (usa os votos do P3-A); P3-E, 204 (só onde P1 e P2 discordam); P3-F, 2.391 (11.955 com k = 5).
 
+#### E1 · Quebra de sentenças em proposições atômicas
+
+A etapa de medidas do P1 liga cada valor numérico à entidade mais próxima que vem antes dele na sentença. Em frases
+que empacotam vários exames ou medicamentos, esse vizinho às vezes é o errado. No E1, o LLM reescreve cada sentença
+que tem alguma medida como **proposições atômicas** (um fato por linha) e uma **regra literal** confere cada uma:
+todo número e toda palavra de conteúdo da proposição têm de estar na sentença original, senão ela é descartada. Cada
+medida passa a ser ligada à entidade que aparece **na mesma proposição** que o seu número; se nenhuma proposição
+aceita decide, vale a ligação do P1 (`hibrido/proposicoes.py`).
+
+Amostra: os 200 documentos do MACCROBAT, 1.228 sentenças com medida, qwen2.5:7b. O LLM gerou 4.039 proposições e a
+regra literal descartou 362 (9,0%); 2 respostas vieram sem JSON. Medida como na tabela do gold externo: vínculos
+anotados que o P1 detecta, com as entidades do gold, para isolar a decisão de ligação.
+
+| Vínculo | Detectados | Decididos por proposição | P1 (texto original) | **E1 (proposições)** | Corrigidos | Estragados |
+|---|---|---|---|---|---|---|
+| Exame → valor | 699 | 649 | 0,866 | **0,881** | 25 | 14 |
+| Medicamento → dose | 254 | 206 | 0,874 | **0,902** | 12 | 5 |
+
+* **Quebrar a frase melhora a ligação nos dois vínculos**: +1,5 ponto em exame → valor e +2,8 pontos em
+  medicamento → dose. Somando os dois, as proposições corrigem 37 vínculos e estragam 19 (teste do sinal,
+  p = 0,02); em cada vínculo separado a diferença ainda não é significativa (p = 0,11 e 0,14).
+* As correções são o caso que motivou o E1, listas de exames na mesma frase: "79% lymphocytes" e "4% monocytes",
+  que o P1 ligava a *leukocytes* e *lymphocytes*; "PaCO2 was 34 mmHg", "PaO2 was 67 mmHg" e "bicarbonate was
+  26.5 mmol/L", que o P1 ligava a *oxygen saturation*; "Treatment with 120 μg/day of beraprost", que ia para
+  *bosentan*.
+* Os erros novos vêm de duas fontes: o número aparece em mais de uma proposição ("blood pressure 105/75" e "heart
+  rate 75 beats/min" levam o 75 para o pulso) e sinônimos que o gold anota de outro jeito ("oxygen saturation" ×
+  *SpO2*, "B-type natriuretic peptide" × *BNP*), que a medida conta como erro.
+* As proposições não entram no grafo (o nó `Proposition` segue planejado): aqui elas servem só para decidir a ligação.
+
+Os 56 vínculos que mudaram, com a proposição usada, estão em
+`data/processed/resultados/maccrobat/p3_e1_exemplos.jsonl`.
+
 #### E2 · Menções do LLM ancoradas no UMLS com SapBERT
 
 O reconhecimento de entidades é o gargalo medido no MACCROBAT (gazetteer do P1: F1 exato 0,42, com sobreposição
@@ -595,6 +628,9 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 * **Combinação com o classificador do P2 (E4):** voto do LLM como atributo (P3-C), LLM como árbitro só onde P1 e P2
   discordam (P3-E) e LLM como rotulador da supervisão fraca (P3-F).
 * **Embeddings de sentença (PubMedBERT):** atributos do classificador (P3-D) e recuperação dos exemplos do P3-B.
+* **Quebra de sentenças em proposições atômicas, verificadas por regras (E1)**, na linha da atividade
+  *Breaking Sentences* da disciplina: 1.228 sentenças dos 200 documentos do MACCROBAT (`hibrido/proposicoes.py`;
+  ver *Resultados*).
 * **Menções de entidades propostas pelo LLM e ancoradas no UMLS com SapBERT (E2)**, medidas em 30 documentos do
   MACCROBAT (`hibrido/entidades_llm.py`; ver *Resultados*).
 * **Conversa natural com o paciente virtual (E6):** o LLM responde como paciente a partir só da ficha, e cada fala
@@ -606,11 +642,6 @@ Restam termos vagos que escapam aos filtros: é a limitação de um grafo extra�
 
 * **Fidelidade do narrador LLM na ida e volta** (`python -m clinical_kg.paciente.ida_volta --llm`): reextrai o texto
   gerado e precisa do gazetteer UMLS completo, fora do repositório.
-
-**Não feito (trabalho futuro):**
-
-* **Quebra de sentenças em proposições atômicas, verificadas por regras (E1)**, na linha da atividade
-  *Breaking Sentences* da disciplina.
 
 ## Referências Bibliográficas
 
